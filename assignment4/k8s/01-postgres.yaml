@@ -1,0 +1,89 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init-sql
+  namespace: fin-events
+data:
+  init.sql: |
+    CREATE TABLE IF NOT EXISTS processed_events (
+        event_id UUID NOT NULL,
+        consumer_group VARCHAR(64) NOT NULL,
+        processed_at TIMESTAMPTZ DEFAULT NOW(),
+        PRIMARY KEY (event_id, consumer_group)
+    );
+
+    CREATE TABLE IF NOT EXISTS account_balances (
+        account_id VARCHAR(64) PRIMARY KEY,
+        balance NUMERIC(14, 2) NOT NULL DEFAULT 0,
+        tx_count INT NOT NULL DEFAULT 0,
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS fraud_alerts (
+        alert_id SERIAL PRIMARY KEY,
+        event_id UUID UNIQUE NOT NULL,
+        account_id VARCHAR(64) NOT NULL,
+        amount NUMERIC(14, 2) NOT NULL,
+        reason TEXT NOT NULL,
+        created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: fin-events
+spec:
+  ports:
+    - port: 5432
+      targetPort: 5432
+  selector:
+    app: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: fin-events
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 5432
+          envFrom:
+            - configMapRef:
+                name: app-config
+            - secretRef:
+                name: db-secret
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: postgres-data
+              mountPath: /var/lib/postgresql/data
+            - name: init-sql
+              mountPath: /docker-entrypoint-initdb.d
+      volumes:
+        - name: init-sql
+          configMap:
+            name: postgres-init-sql
+  volumeClaimTemplates:
+    - metadata:
+        name: postgres-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi

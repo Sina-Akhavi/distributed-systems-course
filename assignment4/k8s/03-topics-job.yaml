@@ -1,0 +1,26 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: create-kafka-topics
+  namespace: fin-events
+spec:
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: kafka-topics
+          image: apache/kafka:3.9.0
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              echo "Waiting for Kafka..."
+              until /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-0.kafka-headless.fin-events.svc.cluster.local:9092 --list; do
+                sleep 3
+              done
+              /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-0.kafka-headless.fin-events.svc.cluster.local:9092 \
+                --create --if-not-exists --topic financial-transactions --partitions 3 --replication-factor 1
+              /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-0.kafka-headless.fin-events.svc.cluster.local:9092 \
+                --create --if-not-exists --topic financial-transactions-dlq --partitions 3 --replication-factor 1
+              /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-0.kafka-headless.fin-events.svc.cluster.local:9092 --describe
