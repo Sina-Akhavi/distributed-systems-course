@@ -1,0 +1,9 @@
+Assignment 4: Real-Time Financial Event Processing with Apache Kafka on Kubernetes
+
+- GitHub Repository:
+  https://github.com/Sina-Akhavi/distributed-systems-course/tree/main/assignment4
+
+- Container Registry Images (GHCR - Public):
+  * ghcr.io/sina-akhavi/fin-producer:v1
+  * ghcr.io/sina-akhavi/fin-analytics-consumer:v1
+  * ghcr.io/sina-akhavi/fin-fraud-consumer:v1
